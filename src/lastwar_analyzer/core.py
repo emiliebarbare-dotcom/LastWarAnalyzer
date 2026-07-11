@@ -224,6 +224,56 @@ def read_damage(reader: easyocr.Reader, damage_image: Image.Image,
             best.variant, ranked, variants)
 
 
+def detect_attacker_portrait_frames(image: Image.Image) -> list[tuple[int, int, int, int]]:
+    """Locate the five orange attacker portrait frames.
+
+    The report can be cropped or padded differently between screenshots, so
+    coordinates based on the full image size are unreliable. The orange hero
+    frames are stable anchors inside the combat-statistics panel.
+    """
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([0, 100, 120], dtype=np.uint8),
+        np.array([30, 255, 255], dtype=np.uint8),
+    )
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    candidates: list[tuple[int, int, int, int, int]] = []
+    for index in range(1, count):
+        x, y, width, height, area = (int(v) for v in stats[index])
+        if (
+            x < image.width * 0.5
+            and 60 <= width <= 85
+            and 60 <= height <= 85
+            and area >= 900
+        ):
+            candidates.append((x, y, width, height, area))
+
+    # Find a vertical group of five frames with near-identical x coordinates
+    # and the regular 93 px spacing used by the report UI.
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    best_group: list[tuple[int, int, int, int, int]] = []
+    for anchor in candidates:
+        group = [c for c in candidates if abs(c[0] - anchor[0]) <= 5]
+        group.sort(key=lambda item: item[1])
+        for start in range(max(1, len(group) - 4)):
+            subset = group[start:start + 5]
+            if len(subset) != 5:
+                continue
+            spacings = [subset[i + 1][1] - subset[i][1] for i in range(4)]
+            if all(86 <= spacing <= 100 for spacing in spacings):
+                best_group = subset
+                break
+        if best_group:
+            break
+
+    if len(best_group) != 5:
+        return []
+    return [(x, y, width, height) for x, y, width, height, _ in best_group]
+
+
 class ReportAnalyzer:
     def __init__(self, config: dict, root: Path):
         self.config = config
@@ -246,17 +296,39 @@ class ReportAnalyzer:
         if debug_folder:
             debug_folder.mkdir(parents=True, exist_ok=True)
 
-        for index, center_y in enumerate(cfg["rows"], start=1):
-            portrait_rect = scaled_rect(
-                image.width, image.height, ref_w, ref_h, portrait["x"],
-                center_y - portrait["height"] / 2,
-                portrait["width"], portrait["height"]
-            )
-            damage_rect = scaled_rect(
-                image.width, image.height, ref_w, ref_h, damage["x"],
-                center_y - damage["height"] / 2,
-                damage["width"], damage["height"]
-            )
+        frames = detect_attacker_portrait_frames(image)
+        use_auto_layout = len(frames) == 5
+
+        for index in range(1, 6):
+            if use_auto_layout:
+                frame_x, frame_y, frame_w, frame_h = frames[index - 1]
+                # The reference portrait templates are the inner 58x54 area of
+                # the stable 73x72 orange frame.
+                portrait_rect = (
+                    frame_x + 10, frame_y + 9,
+                    frame_x + 68, frame_y + 63,
+                )
+                center_y = frame_y + frame_h / 2
+                # Damage text sits at a fixed offset from the right edge of the
+                # attacker portrait frame. This remains valid when the whole
+                # screenshot is cropped or padded.
+                damage_left = frame_x + frame_w + 78
+                damage_rect = (
+                    damage_left, round(center_y - damage["height"] / 2),
+                    damage_left + 180, round(center_y + damage["height"] / 2),
+                )
+            else:
+                center_y = cfg["rows"][index - 1]
+                portrait_rect = scaled_rect(
+                    image.width, image.height, ref_w, ref_h, portrait["x"],
+                    center_y - portrait["height"] / 2,
+                    portrait["width"], portrait["height"]
+                )
+                damage_rect = scaled_rect(
+                    image.width, image.height, ref_w, ref_h, damage["x"],
+                    center_y - damage["height"] / 2,
+                    damage["width"], damage["height"]
+                )
             portrait_image = safe_crop(image, portrait_rect)
             damage_image = safe_crop(image, damage_rect)
             hero, distance = identify_hero(

@@ -67,3 +67,10 @@ git add .
 git commit -m "feat: add batch analysis and duplicate detection"
 git push -u origin feature/batch-analysis
 ```
+
+
+## Automatic layout detection
+
+The analyzer now locates the five orange attacker portrait frames before cropping.
+This supports screenshots with different widths, heights, padding, and vertical crops.
+A report is written to CSV only when at least four rows contain both a known hero and a valid damage value.

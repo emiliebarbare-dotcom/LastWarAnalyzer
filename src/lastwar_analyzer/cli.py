@@ -110,11 +110,18 @@ def main() -> int:
                     debug = root / config["debug_folder"] / f"{path.stem}_{sha256_file(path)[:8]}"
                 result = analyzer.analyze(path, debug)
                 print_result(result)
-                if result.valid_detections:
+                known_valid = [
+                    item for item in result.valid_detections
+                    if not item.hero.startswith("UNKNOWN_")
+                ]
+                if len(known_valid) >= 4:
                     append_result(output_csv, result)
                     results.append(result)
                 else:
-                    print("WARNING: no valid damage found; CSV not updated.")
+                    print(
+                        "WARNING: report validation failed "
+                        f"({len(known_valid)}/5 reliable rows); CSV not updated."
+                    )
                     failed += 1
             except Exception as exc:
                 failed += 1
