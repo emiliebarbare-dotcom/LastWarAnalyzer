@@ -178,9 +178,15 @@ def parse_damage(raw_text: str) -> float | None:
     if not match:
         return None
 
-    number = float(match.group(1))
+    number_text = match.group(1)
     unit = match.group(2)
 
+    # This Last War report field is displayed with exactly one decimal digit.
+    # EasyOCR often removes the tiny decimal point: 197M -> 19.7M.
+    if "." not in number_text and len(number_text) >= 2:
+        number_text = f"{number_text[:-1]}.{number_text[-1]}"
+
+    number = float(number_text)
     if unit == "K":
         number /= 1000.0
 
@@ -268,9 +274,37 @@ def read_damage(
         raw = candidates[0].raw_text if candidates else ""
         return raw, None, 0.0, "", candidates, variants
 
+    # A frequent OCR failure is dropping one or more leading digits. When at least
+    # one plausible longer reading exists, favour it over a shorter truncated one.
+    digit_lengths = [
+        len(re.sub(r"\D", "", normalize_ocr_text(candidate.raw_text)))
+        for candidate in valid
+    ]
+    max_digit_length = max(digit_lengths, default=0)
+
+    adjusted: list[OcrCandidate] = []
+    for candidate in valid:
+        digit_length = len(re.sub(r"\D", "", normalize_ocr_text(candidate.raw_text)))
+        length_bonus = 0.0
+        if max_digit_length >= 3:
+            if digit_length == max_digit_length:
+                length_bonus = 0.65
+            elif digit_length < max_digit_length:
+                length_bonus = -0.15
+
+        adjusted.append(
+            OcrCandidate(
+                variant=candidate.variant,
+                raw_text=candidate.raw_text,
+                confidence=candidate.confidence,
+                damage_millions=candidate.damage_millions,
+                score=candidate.score + length_bonus,
+            )
+        )
+
     # Deduplicate equivalent readings and retain the strongest occurrence.
     best_by_reading: dict[tuple[str, float], OcrCandidate] = {}
-    for candidate in valid:
+    for candidate in adjusted:
         key = (normalize_ocr_text(candidate.raw_text), candidate.damage_millions or 0.0)
         previous = best_by_reading.get(key)
         if previous is None or candidate.score > previous.score:
