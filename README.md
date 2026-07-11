@@ -1,15 +1,15 @@
-# LastWarAnalyzer — Prototype image + CSV
+# LastWarAnalyzer — Prototype OCR multipasse + CSV
 
 Ce premier prototype travaille sur une capture déjà enregistrée. Il ne capture pas encore directement le jeu.
 
 ## Contenu
 
-- `main.py` : détection des portraits, OCR des dégâts et export CSV
+- `main.py` : détection des portraits, OCR multipasse des dégâts et export CSV
 - `config.json` : coordonnées et réglages
 - `input/report.png` : ta capture de test
 - `templates/` : modèles Murphy, Kimberly, Williams, Marshall et Adam
 - `output/combats.csv` : résultat créé après l'analyse
-- `debug/` : découpes conservées pour vérifier le cadrage
+- `debug/` : découpes et variantes OCR conservées pour vérifier le cadrage
 
 ## Prérequis
 
@@ -63,6 +63,20 @@ Quand tu as une capture avec Stetmann :
 4. renomme-le `Stetmann.png` ;
 5. place-le dans `templates`.
 
+## OCR multipasse
+
+Pour chaque ligne de dégâts, le prototype teste plusieurs variantes en mémoire :
+
+- agrandissement ×4, ×6 et ×8 ;
+- filtre bilatéral ;
+- amélioration CLAHE ;
+- seuillage Otsu normal et inversé ;
+- seuillage adaptatif.
+
+EasyOCR renvoie le texte et sa confiance pour chaque passe. Le programme favorise les lectures cohérentes avec le format du jeu, notamment la présence d'une décimale, puis affiche les trois meilleurs candidats.
+
+Avec `--keep-debug`, chaque passe est enregistrée dans `debug/` ainsi qu'une copie `row_X_damage_best.png` de la variante retenue.
+
 ## Résultat CSV
 
 Le format est volontairement simple :
@@ -73,7 +87,7 @@ Timestamp;CombatId;Row;Hero;DamageMillions;TotalMillions;PortraitDistance;RawOcr
 
 ## Point de contrôle
 
-Envoie-moi simplement le texte affiché par le premier test ainsi que, si nécessaire, les fichiers `debug/row_1_damage_processed.png` à `row_5_damage_processed.png`. On ajustera alors les cinq zones avant d'ajouter la capture directe par F8.
+Le rapport de référence doit produire : Murphy 19,7 M, Kimberly 125,6 M, Williams 9,6 M, Marshall 10,3 M et Adam 10,4 M, soit 175,6 M au total. En cas d’écart, conserver le texte affiché et les fichiers `debug/row_X_damage_*.png`.
 
 ## Gestion du code avec Git
 
