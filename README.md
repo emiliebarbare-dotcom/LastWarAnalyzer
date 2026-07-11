@@ -1,103 +1,69 @@
-# LastWarAnalyzer — Prototype OCR multipasse + CSV
+# LastWarAnalyzer — Sprint 2
 
-Ce premier prototype travaille sur une capture déjà enregistrée. Il ne capture pas encore directement le jeu.
+Cette version analyse automatiquement toutes les captures du dossier `input`, charge EasyOCR une seule fois, ignore les doublons et ajoute les résultats dans `output/combats.csv`.
 
-## Contenu
+## Utilisation rapide
 
-- `main.py` : détection des portraits, OCR multipasse des dégâts et export CSV
-- `config.json` : coordonnées et réglages
-- `input/report.png` : ta capture de test
-- `templates/` : modèles Murphy, Kimberly, Williams, Marshall et Adam
-- `output/combats.csv` : résultat créé après l'analyse
-- `debug/` : découpes et variantes OCR conservées pour vérifier le cadrage
-
-## Prérequis
-
-- Windows 10 ou 11
-- Python 3 installé avec le lanceur `py`
-- Une connexion Internet uniquement lors de la première installation des dépendances et du modèle EasyOCR
-
-Python 3.11 ou 3.12 est conseillé. EasyOCR et PyTorch peuvent ne pas encore prendre en charge toutes les versions très récentes de Python.
-
-## Premier test
-
-Double-clique sur :
+Place les captures dans `input`, puis double-clique sur :
 
 ```text
-run_first_test.bat
+run_analyzer.bat
 ```
 
-Le premier lancement :
+Les formats pris en charge sont PNG, JPG, JPEG, WEBP et BMP.
 
-1. crée `.venv` ;
-2. installe OpenCV, EasyOCR, Pillow et ImageHash ;
-3. télécharge le modèle OCR ;
-4. analyse `input/report.png` ;
-5. remplit `output/combats.csv`.
+## Commandes
 
-Les lancements suivants seront beaucoup plus rapides.
-
-## Lancement manuel
+Analyser tout le dossier :
 
 ```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe .\main.py --keep-debug
 ```
 
-Pour analyser une autre image :
+Analyser une seule capture :
 
 ```powershell
-.\.venv\Scripts\python.exe .\main.py --image "P:\captures\rapport.png" --keep-debug
+.\.venv\Scripts\python.exe .\main.py --image ".\input\combat1.png" --keep-debug
 ```
 
-## Ajouter Stetmann
+Réanalyser une capture déjà enregistrée :
 
-Pour le moment, les modèles proviennent uniquement de la capture fournie.
+```powershell
+.\.venv\Scripts\python.exe .\main.py --force
+```
 
-Quand tu as une capture avec Stetmann :
+## Doublons
 
-1. place-la dans `input` ;
-2. lance l'analyse avec `--keep-debug` ;
-3. récupère le bon fichier `debug/row_X_portrait.png` ;
-4. renomme-le `Stetmann.png` ;
-5. place-le dans `templates`.
+Chaque image reçoit un hash SHA-256. Une capture déjà présente dans le CSV est ignorée, même si son fichier a été renommé.
 
-## OCR multipasse
-
-Pour chaque ligne de dégâts, le prototype teste plusieurs variantes en mémoire :
-
-- agrandissement ×4, ×6 et ×8 ;
-- filtre bilatéral ;
-- amélioration CLAHE ;
-- seuillage Otsu normal et inversé ;
-- seuillage adaptatif.
-
-EasyOCR renvoie le texte et sa confiance pour chaque passe. Le programme favorise les lectures cohérentes avec le format du jeu, notamment la présence d'une décimale, puis affiche les trois meilleurs candidats.
-
-Avec `--keep-debug`, chaque passe est enregistrée dans `debug/` ainsi qu'une copie `row_X_damage_best.png` de la variante retenue.
-
-## Résultat CSV
-
-Le format est volontairement simple :
+Le CSV contient désormais :
 
 ```text
-Timestamp;CombatId;Row;Hero;DamageMillions;TotalMillions;PortraitDistance;RawOcr
+Timestamp;CombatId;ImageFile;ImageHash;Row;Hero;DamageMillions;TotalMillions;PortraitDistance;RawOcr
 ```
 
-## Point de contrôle
+Lors de la première exécution, un ancien CSV v0.3 est automatiquement migré vers ce format. Les anciennes lignes sont conservées, mais ne possèdent pas de hash et ne peuvent donc pas être reconnues rétroactivement comme doublons.
 
-Le rapport de référence doit produire : Murphy 19,7 M, Kimberly 125,6 M, Williams 9,6 M, Marshall 10,3 M et Adam 10,4 M, soit 175,6 M au total. En cas d’écart, conserver le texte affiché et les fichiers `debug/row_X_damage_*.png`.
+## Structure
 
-## Gestion du code avec Git
+```text
+main.py                         point d'entrée Windows
+src/lastwar_analyzer/core.py    OCR et analyse d'un rapport
+src/lastwar_analyzer/storage.py historique CSV et migration
+src/lastwar_analyzer/cli.py     traitement par lot et résumé
+```
 
-Le dépôt utilise la branche principale `main`.
+## Résultat de référence
 
-Les éléments générés localement ne sont pas versionnés :
+La capture fournie doit produire un total de **175,6 M** : Murphy 19,7 M, Kimberly 125,6 M, Williams 9,6 M, Marshall 10,3 M et Adam 10,4 M.
 
-- `.venv/`
-- `debug/`
-- `output/`
-- caches Python et fichiers temporaires
+## Git
 
-La capture `input/report.png` et les portraits de référence dans `templates/` restent versionnés afin de conserver un test reproductible.
+Branche conseillée :
+
+```powershell
+git switch -c feature/batch-analysis
+git add .
+git commit -m "feat: add batch analysis and duplicate detection"
+git push -u origin feature/batch-analysis
+```

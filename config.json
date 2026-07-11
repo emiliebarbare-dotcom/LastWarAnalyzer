@@ -1,34 +1,15 @@
 {
-  "reference_size": {
-    "width": 826,
-    "height": 1238
-  },
-  "input_image": "input/report.png",
+  "reference_size": {"width": 826, "height": 1238},
+  "input_folder": "input",
   "output_csv": "output/combats.csv",
   "debug_folder": "debug",
   "template_folder": "templates",
-  "rows": [
-    726,
-    819,
-    913,
-    1006,
-    1100
-  ],
-  "portrait": {
-    "x": 174,
-    "width": 58,
-    "height": 54
-  },
-  "damage": {
-    "x": 315,
-    "width": 150,
-    "height": 55
-  },
+  "rows": [726, 819, 913, 1006, 1100],
+  "portrait": {"x": 174, "width": 58, "height": 54},
+  "damage": {"x": 315, "width": 150, "height": 55},
   "portrait_hash_threshold": 18,
   "ocr": {
-    "languages": [
-      "en"
-    ],
+    "languages": ["en"],
     "gpu": false,
     "allowlist": "0123456789.MKmk,"
   }

@@ -1,0 +1,1 @@
+"""LastWarAnalyzer package."""
